@@ -502,7 +502,7 @@ function muda(txt){const q=nz(txt);if(!S.perfil||!/(quero|prefiro|muda|mudar|tro
  if(/(mais|com|colocar|por|bota|botar)\s+(cardio|esteira)/.test(q)&&P.cardio!=='gosto'){P.cardio='gosto';feito.push('esteira no começo de cada treino')}
  const o=/(ganhar massa|hipertrofia)/.test(q)?'massa':/forca/.test(q)?'forca':/(emagrecer|perder gordura|definir|secar)/.test(q)?'emagrecer':null;if(o&&o!==P.objetivo){P.objetivo=o;feito.push('objetivo: '+(OBJ[o]?.[0]||o))}
  if(!feito.length)return null;return refaz(P,'Pronto, ajustei: '+feito.join(', ')+'.')}
-function local(txt,estrito){const q=nz(txt).trim(),sai=x=>x;
+function respostaLocal(txt,estrito){const q=nz(txt).trim(),sai=x=>x;
  const mp=q.match(/(?:pesei|peso|estou com|to com|tou com)\D{0,14}(\d{2,3}(?:[.,]\d)?)/);if(mp&&/pesei|meu peso|peso (?:hoje|agora|atual)|estou com|to com|tou com/.test(q)&&!/quanto|qual|devo|usar|carga/.test(q)){const n=num(mp[1]);if(n>25&&n<300){ferramentas.find(f=>f.name==='registrar_medidas').execute({peso:n});return`Anotei ${fmt(n)} kg na tela Personal.`}}
  if(/nao quero|nao gosto|tirar|bloquear|sem fazer/.test(q)&&!/dor|como/.test(q)){const ids=acha(txt);if(ids.length){ids.forEach(i=>{if(!S.nunca.includes(i))S.nunca.push(i)});save();return`Combinado. Não vou mais sugerir: ${ids.map(i=>X[i][0]).join(', ')}. Troco por um exercício parecido nos próximos treinos. Para voltar atrás, escreva "voltar a fazer" e o nome.`}}
  if(/voltar a fazer|liberar|pode voltar|quero fazer/.test(q)){const ids=acha(txt).filter(i=>S.nunca.includes(i));if(ids.length){S.nunca=S.nunca.filter(k=>!ids.includes(k));save();return`Liberei: ${ids.map(i=>X[i][0]).join(', ')}.`}}
@@ -535,11 +535,11 @@ const ferramentas=[{name:'trocar_no_plano',description:'Troca um exercício em u
 {name:'liberar',description:'Volta a permitir um exercício bloqueado',inputSchema:obj({id:Tx},['id']),execute:({id})=>{if(!X[id])throw new Error('id desconhecido');S.nunca=S.nunca.filter(k=>k!==id);save();return'ok'}},
 {name:'anotar',description:'Guarda uma observação duradoura sobre o aluno para próximas conversas',inputSchema:obj({nota:Tx},['nota']),execute:({nota})=>{S.notas=[...S.notas,String(nota).slice(0,200)].slice(-20);save();return'ok'}}];
 async function enviar(texto){if(!texto||busy)return;S.chat.push({role:'user',content:texto});busy=true;parcial='';const q=$('#q');if(q)q.value='';save();render();scrollTo(0,document.body.scrollHeight);
- if(!sample){S.chat.push({role:'assistant',content:local(texto)});busy=false;S.chat=S.chat.slice(-30);save();render();scrollTo(0,document.body.scrollHeight);return}
+ if(!sample){S.chat.push({role:'assistant',content:respostaLocal(texto)});busy=false;S.chat=S.chat.slice(-30);save();render();scrollTo(0,document.body.scrollHeight);return}
  let hist=S.chat.slice(-12);while(hist[0]?.role!=='user')hist=hist.slice(1);
  const msgs=hist.map((m,i)=>i?{...m}:{role:'user',content:contexto()+'\n\nMensagem do aluno: '+m.content});
  let out;try{const r=await sample(msgs,{model:'claude-sonnet-5-5',tools:ferramentas,cache:false,onText:({text})=>{parcial=text;const el=$('#parcial');if(el)el.textContent=text}});out=r.text}
- catch(e){out=local(texto,true)||(e.code==='rate_limited'?'Muitas mensagens seguidas. Tente daqui a pouco.':'Não consegui responder agora. Envie de novo.')}
+ catch(e){out=respostaLocal(texto,true)||(e.code==='rate_limited'?'Muitas mensagens seguidas. Tente daqui a pouco.':'Não consegui responder agora. Envie de novo.')}
  busy=false;S.chat.push({role:'assistant',content:out});S.chat=S.chat.slice(-30);save();render();scrollTo(0,document.body.scrollHeight)}
 let relogio;
 function descanso(seg){const fim=Date.now()+seg*1000;clearInterval(relogio);abrir(`<div class="story" style="background-image:url(${capa()})"><span class="sticker" style="font-size:22px">descansa</span><div class="timer" id="tm"></div><button class="btn main big" data-a="fechar">Pular descanso</button></div>`);
