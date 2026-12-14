@@ -192,20 +192,32 @@ let fila=Promise.resolve();
 function save(){S.ts=Date.now();local();if(!col)return;const snap=JSON.parse(JSON.stringify(S));fila=fila.then(()=>col.doc('estado').set(snap)).catch(falha)}
 function falha(){aviso='Não consegui salvar na nuvem. Os dados estão neste aparelho.';render()}
 const ultimo=id=>{for(let i=H.length-1;i>=0;i--){const e=H[i].ex.find(x=>x.id===id&&x.feitas>0);if(e)return e}return null};
-function sugestao(id){const u=ultimo(id),x=X[id];if(!u||!x[8])return{kg:0,txt:'Primeira vez: comece bem leve.'};
- if(u.esforco==='facil'&&u.feitas>=u.series)return{kg:u.kg+x[8],txt:`Foi fácil com ${fmt(u.kg)} kg. Tente ${fmt(u.kg+x[8])}.`};
- if(u.esforco==='pesado')return{kg:Math.max(0,u.kg-x[8]),txt:`Foi pesado com ${fmt(u.kg)} kg. Baixe um pouco.`};
- return{kg:u.kg,txt:`Última vez: ${fmt(u.kg)} kg.`}}
-const item=(id,c)=>{const s0=c?.s??X[id][6];return{id,series:iniciante()&&H.length-(S.off||0)<6&&s0>2?2:s0,r:c?.r,feitas:0,kg:sugestao(id).kg,esforco:''}};
+const RAZ={supino:.35,inclinado:.10,voador:.2,crossover:.12,puxada:.45,puxadafech:.45,remada:.4,remadamaq:.4,serrote:.15,desenvol:.25,desenvhalter:.09,lateral:.04,frontal:.05,inverso:.12,rosca:.09,martelo:.09,roscapolia:.2,roscamaq:.2,triceps:.2,tricepsbarra:.2,frances:.1,tricepsmaq:.25,extensora:.35,flexora:.3,goblet:.15,smith:.25,afundo:.08,legpress:.8,adutora:.3,stiff:.1,panturrilha:.35,pantpe:.4,abdominal:.25};
+function inicial(id){const x=X[id],inc=x[8]||1,a=altura(),p=pesoAtual(),ref=p/(a*a)>=25?22*a*a:p,ex={zero:.7,volta:.85,meses:1,anos:1.25}[S.perfil?.exp||'zero']||.7;
+ const f=RAZ[id];if(!f)return inc;const gr=Math.min(inc,1);return Math.max(gr,Math.round(ref*f*ex/gr)*gr)}
+const bloco=()=>{if(!S.bloco){S.bloco={ini:dia(),n:1}}return S.bloco};
+const semanaBloco=()=>Math.floor((new Date(dia()+'T12:00:00')-new Date(bloco().ini+'T12:00:00'))/(7*864e5))+1;
+const deload=()=>semanaBloco()%8===0;
+function fatorCarga(){let f=1,t='';if(deload()){f=.6;t='Semana leve do bloco: carga menor.'}if(S.retorno&&S.retorno.n>0&&S.retorno.f<f){f=S.retorno.f;t=`Voltando de uma pausa: carga ${Math.round((1-f)*100)}% menor nos primeiros treinos.`}return{f,txt:t}}
+function sugestao(id){const u=ultimo(id),x=X[id];if(!x[8])return{kg:0,txt:''};const inc=x[8],fc=fatorCarga(),mao=/halter/i.test(x[0])?' em cada halter':'';
+ if(!u||!u.kg){const gr=Math.min(inc,1),k=inicial(id),kk=fc.f<1?Math.max(gr,Math.round(k*fc.f/gr)*gr):k;return{kg:kk,txt:`Primeira vez neste exercício. Comece com cerca de ${fmt(kk)} kg${mao}. É uma estimativa pelo seu peso e experiência: ajuste na 1ª série, e ao final devem sobrar 2 a 3 repetições.`}}
+ let alvo=u.kg,msg;const gr=Math.min(inc,1),pa=Math.min(inc,Math.max(1,Math.round(u.kg*.1)));
+ if(u.esforco==='facil'&&u.feitas>=u.series){alvo=u.kg+pa;msg=`Foi fácil. Hoje tente ${fmt(alvo)} kg.`}
+ else if(u.esforco==='pesado'){alvo=Math.max(gr,u.kg-pa);msg=`Foi pesado. Hoje use ${fmt(alvo)} kg.`}
+ else msg=`Hoje repita ${fmt(alvo)} kg. Quando ficar fácil, marque "Fácil" e o app sobe.`;
+ if(fc.f<1){alvo=Math.max(gr,Math.round(u.kg*fc.f/gr)*gr);msg=`${fc.txt} Hoje: ${fmt(alvo)} kg.`}
+ return{kg:alvo,ult:u.kg,txt:`Último treino: ${fmt(u.kg)} kg${mao}, ${u.feitas} ${u.feitas===1?'série':'séries'}. ${msg}`}}
+const item=(id,c)=>{let s0=c?.s??X[id][6];if(deload())s0=Math.max(1,Math.ceil(s0/2));return{id,series:(iniciante()&&H.length-(S.off||0)<6||S.retorno?.n>0)&&s0>2?2:s0,r:c?.r,feitas:0,kg:sugestao(id).kg,esforco:''}};
 const numero=()=>H.length+1;
 const ix=n=>{const L=S.plano.length;return(((n-1-(S.off||0))%L)+L)%L};
 const modelo=()=>S.plano[ix(numero())];
 const iniciante=()=>!S.perfil||['zero','volta'].includes(S.perfil.exp);
 function seguidos(){const dias=new Set(H.map(s=>s.data)),d=new Date();d.setDate(d.getDate()-1);let n=0;while(dias.has(dia(d))){n++;d.setDate(d.getDate()-1)}return n}
-function comecar(){const plano=modelo()[1],ids=[];for(const id of plano){const k=S.nunca.includes(id)?Object.keys(X).find(k=>X[k][1]===X[id][1]&&!S.nunca.includes(k)&&!plano.includes(k)&&!ids.includes(k)):id;if(k)ids.push(k)}
+function comecar(){const ul=H.at(-1);if(ul&&!(S.retorno&&S.retorno.n>0)){const g=Math.floor((Date.now()-new Date(ul.data+'T12:00:00'))/864e5);if(g>=14)S.retorno={f:g>=56?.7:g>=28?.8:.9,n:2}}
+ const plano=modelo()[1],ids=[];for(const id of plano){const k=S.nunca.includes(id)?Object.keys(X).find(k=>X[k][1]===X[id][1]&&!S.nunca.includes(k)&&!plano.includes(k)&&!ids.includes(k)):id;if(k)ids.push(k)}
  const cfg=modelo()[2]||{};S.ativo={n:numero(),i:0,data:dia(),ex:ids.map(id=>item(id,cfg[id])),vistos:[]};save();ir('treino')}
 function ir(r){if(location.hash==='#'+r)render();else location.hash=r}
-function terminar(){const a=S.ativo,feitos=a.ex.filter(e=>e.feitas>0);S.ativo=null;
+function terminar(){const a=S.ativo,feitos=a.ex.filter(e=>e.feitas>0);S.ativo=null;if(feitos.length&&S.retorno){S.retorno.n--;if(S.retorno.n<=0)delete S.retorno}
  if(feitos.length){const s={id:'s_'+Date.now(),data:dia(),n:a.n,ex:feitos};H.push(s);if(col)col.doc(s.id).set(s).catch(falha)}
  save();manter=feitos.length>0&&location.hash!=='#inicio';ir('inicio');
  if(feitos.length)abrir(`<div class="story" style="background-image:url(${capa()})"><span class="sticker" style="font-size:30px">treino feito</span><span class="sticker b">${feitos.length} ${feitos.length>1?'exercícios':'exercício'}</span><button class="btn main big" data-a="fechar">Fechar</button></div>`)}
@@ -278,6 +290,7 @@ return`${topo('')}
 <div class="card"><span class="mute">Índice de massa corporal</span><div style="font-size:30px;font-weight:750">${fmt(imc)}</div><div class="imc"><i style="left:${Math.max(0,Math.min(100,(imc-16)/14*100))}%"></i></div><p class="mute">Você está ${faixa} de referência (18,5 a 24,9). O índice não separa músculo de gordura.</p></div>
 ${v.length>1?`<div class="card"><h3>Curva de peso</h3><svg viewBox="0 0 320 120" width="100%" role="img" aria-label="Peso ao longo do tempo"><polyline fill="none" stroke="#e9dfd0" stroke-width="3" points="${v.map((k,i)=>[10+i*300/(v.length-1),110-(k-mi)/(ma-mi)*100].join(',')).join(' ')}"/></svg></div>`:''}
 <div class="card"><h3>Seu plano</h3>${S.perfil?`<p>${esc(S.resumo||'')}</p><p class="mute">${S.perfil.dias} dias por semana, cerca de ${S.perfil.min} min. Objetivo: ${OBJ[S.perfil.objetivo]?.[0].toLowerCase()||''}.</p>`:'<p class="mute">Responda o questionário para montar o seu treino.</p>'}<button class="btn" data-a="refazer">Refazer questionário e treino</button></div>
+<div class="card"><h3>Longo prazo</h3><p class="mute">Bloco ${bloco().n}, ${semanaBloco()>8?"bloco concluído":deload()?"semana leve":"semana "+semanaBloco()+" de 8"}.</p><div class="imc" style="margin:6px 0 10px"><i style="left:${Math.min(100,Math.round(Math.min(semanaBloco(),8)/8*100))}%"></i></div><p class="mute">Cada bloco dura 8 semanas: 7 de progressão de carga e 1 leve. No bloco novo, o treino é renovado com variações e uma série a mais nos principais. As cargas que você já alcançou continuam guardadas.</p>${S.retorno?`<p class="mute">Voltando de pausa: carga ${Math.round((1-S.retorno.f)*100)}% menor por mais ${S.retorno.n} ${S.retorno.n===1?"treino":"treinos"}.</p>`:""}<button class="btn ${semanaBloco()>=8?"main":""}" data-a="renovar">Renovar treino (novo bloco)</button></div>
 <div class="card"><h3>Parecer do personal</h3>${S.parecer?`<p style="white-space:pre-wrap" id="parecer">${esc(S.parecer.texto)}</p><p class="mute">Feito em ${S.parecer.data.split('-').reverse().join('/')}</p>`:'<p class="mute" id="parecer">Ainda não há avaliação. Peça a primeira.</p>'}<button class="btn main" data-a="avaliar" ${busy?'disabled':''}>${busy?'Avaliando…':'Fazer avaliação'}</button><a class="btn" href="#chat">Conversar com o personal</a><button class="btn" data-a="claude">Levar meus dados para uma conversa no Claude</button><p class="mute">Abre o Claude com o resumo do seu treino já escrito. Você revisa, escreve sua dúvida e envia. Precisa de conta no Claude.</p></div>
 <div class="card"><h3>Medidas</h3>${Object.entries(MED).map(([k,n])=>{const r=S.medidas.filter(m=>m[k]);return`<div class="list"><span>${n}</span><b>${r.length?fmt(r.at(-1)[k])+' cm'+(r.length>1?` (${r.at(-1)[k]>=r[0][k]?'+':''}${fmt(r.at(-1)[k]-r[0][k])})`:''):'sem medida'}</b></div>`}).join('')}
 <div class="campos"><input id="m_peso" inputmode="decimal" placeholder="Peso (kg)" aria-label="Peso em kg">${Object.entries(MED).map(([k,n])=>`<input id="m_${k}" inputmode="decimal" placeholder="${n} (cm)" aria-label="${n} em cm">`).join('')}</div><button class="btn" data-a="medir">Salvar medidas</button><p class="mute">Meça a cada 2 semanas, de manhã, sempre no mesmo ponto.</p></div>
@@ -425,9 +438,9 @@ function modelos(P){const d=P.dias,L=['A','B','C','D','E','F'];
  if(d===5)return[['Superiores A',U1],['Inferiores A',L1],['Superiores B',U2],['Inferiores B',L2],['Corpo inteiro',FB[2]]];
  const PU=['Peito','Ombros','Peito','Tríceps','Ombros'],PL=['Costas','Costas','Ombros','Bíceps','Abdômen'],LG=L1;
  return[['Empurrar A',PU],['Puxar A',PL],['Pernas A',LG],['Empurrar B',PU],['Puxar B',PL],['Pernas B',L2]]}
-function planoRegras(P){const ex=excl(P),beg=['zero','volta'].includes(P.exp),cont={},base=beg?2:3;
- const pick=(g,uso)=>{const l=(PREF[g]||[]).filter(i=>!ex.has(i));if(!l.length)return null;const c=cont[g]=(cont[g]||0);cont[g]++;for(let j=0;j<l.length;j++){const i=l[(c+j)%l.length];if(!uso.includes(i))return i}return null};
- const cfgDe=id=>{const c={};if(PRINC.has(id)){c.s=base+(P.objetivo==='forca'&&!beg&&P.exp==='anos'?1:0);c.r=P.objetivo==='forca'?(beg?'8 a 10':'6 a 8'):P.objetivo==='massa'?'8 a 12':'10 a 12'}
+function planoRegras(P){const ex=excl(P),beg=['zero','volta'].includes(P.exp),cont={},bl2=(P.bloco||1)>1,base=beg?(bl2?3:2):3;
+ const pick=(g,uso)=>{const l=(PREF[g]||[]).filter(i=>!ex.has(i));if(!l.length)return null;const c=cont[g]=(cont[g]??(P.rot||0));cont[g]++;for(let j=0;j<l.length;j++){const i=l[(c+j)%l.length];if(!uso.includes(i))return i}return null};
+ const cfgDe=id=>{const c={};if(PRINC.has(id)){c.s=Math.min(4,base+(P.objetivo==='forca'&&!beg&&P.exp==='anos'?1:0)+(bl2&&!beg?1:0));c.r=P.objetivo==='forca'?(beg?'8 a 10':'6 a 8'):P.objetivo==='massa'?'8 a 12':'10 a 12'}
   else if(ISO.has(id)){c.s=Math.min(base,3);c.r=P.objetivo==='forca'?'8 a 12':P.objetivo==='massa'?'10 a 15':'12 a 15'}else c.s=base;return c};
  const plano=modelos(P).map(([nome,slots,foco],n)=>{const ids=[],cfg={};
   const quente=P.cardio==='gosto'?['esteira','bike'].find(i=>!ex.has(i)):P.cardio==='pouco'&&n%2===0?['bike','esteira'].find(i=>!ex.has(i)):null;if(quente)ids.push(quente);
@@ -442,7 +455,7 @@ function planoRegras(P){const ex=excl(P),beg=['zero','volta'].includes(P.exp),co
  const resumo=`${P.dias} dias por semana, com cada grande grupo treinado pelo menos 2 vezes, como pedem as diretrizes do ACSM. ${beg?'Você começa com 2 séries por exercício e carga leve, e sobe aos poucos.':'Séries e repetições seguem o seu objetivo.'} ${P.objetivo==='forca'?'As repetições são menores nos exercícios principais, para trabalhar força.':P.objetivo==='massa'?'Repetições de 8 a 12 nos principais e mais altas nos de isolamento, para ganho de massa.':'Repetições médias e altas, com cardio leve quando você gosta.'}${lim?' Evitei exercícios que pesam nas regiões que você informou.':''}`;
  return{plano,resumo,evitar:acha(P.evitar||'')}}
 /* perguntas frequentes (respostas sem IA) */
-const QS=['Quero treino de corpo inteiro','Como funciona a progressão de carga?','Quanto peso devo usar?','Estou com dor muscular, é normal?','Quando aumento a carga?','Quanto descansar entre séries?','Quanta proteína preciso por dia?','Perdi um treino, e agora?','Como fazer supino?'];
+const QS=['Quero treino de corpo inteiro','Como funciona a progressão de carga?','Vou ficar com esse treino para sempre?','Melhorar meu treino','Com quanto peso começar?','Vou viajar e parar 2 semanas','Quanto peso devo usar?','Estou com dor muscular, é normal?','Quando aumento a carga?','Quanto descansar entre séries?','Quanta proteína preciso por dia?','Perdi um treino, e agora?','Como fazer supino?'];
 const FAQ=[
  {p:9,k:['dor no peito','falta de ar','desmai','tontura','formigamento','dor forte','dor aguda','estalo'],a:()=>'Pare o treino agora. Dor no peito, falta de ar, tontura, desmaio, formigamento ou dor forte e aguda precisam de avaliação médica, não de mais treino. Se for intenso, procure atendimento de urgência.'},
  {k:['dor muscular','dolorido','doendo','travado','febre muscular','dor no dia seguinte','agulhada'],a:()=>'Dor muscular leve, que aparece de 1 a 3 dias depois de um treino novo, é comum, principalmente no início. Pode treinar outro grupo ou fazer cardio leve. Dor aguda, em articulação, que piora ou assusta é diferente: pare esse exercício e procure um profissional.'},
@@ -502,10 +515,47 @@ function muda(txt){const q=nz(txt);if(!S.perfil||!/(quero|prefiro|muda|mudar|tro
  if(/(mais|com|colocar|por|bota|botar)\s+(cardio|esteira)/.test(q)&&P.cardio!=='gosto'){P.cardio='gosto';feito.push('esteira no começo de cada treino')}
  const o=/(ganhar massa|hipertrofia)/.test(q)?'massa':/forca/.test(q)?'forca':/(emagrecer|perder gordura|definir|secar)/.test(q)?'emagrecer':null;if(o&&o!==P.objetivo){P.objetivo=o;feito.push('objetivo: '+(OBJ[o]?.[0]||o))}
  if(!feito.length)return null;return refaz(P,'Pronto, ajustei: '+feito.join(', ')+'.')}
+
+/* ===== treino que você já tem, melhoria e longo prazo ===== */
+const ORD={Aquecimento:0,Pernas:1,Posterior:2,Peito:3,Costas:4,Ombros:5,'Bíceps':6,'Tríceps':7,Panturrilha:8,'Abdômen':9};
+const MAJ=[['Peito',['Peito']],['Costas',['Costas']],['Ombros',['Ombros']],['Pernas',['Pernas','Posterior']],['Bíceps',['Bíceps']],['Tríceps',['Tríceps']],['Abdômen',['Abdômen']]];
+const sr=(t,i)=>t[2]?.[i]?.s??X[i][6];
+function analisa(pl,P){const beg=['zero','volta'].includes(P?.exp),mn=beg?4:6;const out=[],tem=[];MAJ.forEach(([n,gs])=>{let f=0,st=0;pl.forEach(t=>{const l=t[1].filter(i=>gs.includes(X[i][1]));if(l.length)f++;l.forEach(i=>st+=sr(t,i))});
+  let m='';if(!f)m='não aparece no seu treino';else if(f<2&&['Peito','Costas','Ombros','Pernas'].includes(n))m='só 1 vez por semana; o ideal é pelo menos 2';else if(st<mn&&['Peito','Costas','Ombros','Pernas'].includes(n))m='poucas séries por semana; mire em '+mn+' a 12';else if(st>22)m='muitas séries por semana; pode atrapalhar a recuperação';
+  out.push({n,f,st,m})});return out}
+function textoAnalise(pl,P){const a=analisa(pl,P),prob=a.filter(x=>x.m);return `Séries e frequência por grupo, por semana:\n`+a.map(x=>`• ${x.n}: ${x.f}x, ${x.st} séries`+(x.m?` (${x.m})`:'')).join('\n')+(prob.length?'':'\n\nSeu treino já cobre bem os grandes grupos.')}
+function cfgObj(id,P){const beg=['zero','volta'].includes(P.exp),b=beg?2:3,c={};if(PRINC.has(id)){c.s=b;c.r=P.objetivo==='forca'?(beg?'8 a 10':'6 a 8'):P.objetivo==='massa'?'8 a 12':'10 a 12'}else if(ISO.has(id)){c.s=b;c.r=P.objetivo==='forca'?'8 a 12':P.objetivo==='massa'?'10 a 15':'12 a 15'}else c.s=b;return c}
+function melhora(pl,P){const ex=excl(P),mud=[],novo=pl.map(t=>[t[0],t[1].filter(i=>X[i]&&!ex.has(i)),{},t[3]||'']);
+ novo.forEach(t=>t[1].forEach(i=>t[2][i]=cfgObj(i,P)));
+ const pega=(gs,t)=>{for(const g of gs)for(const i of PREF[g]||[])if(!ex.has(i)&&!novo.some(w=>w[1].includes(i)))return i;for(const g of gs)for(const i of PREF[g]||[])if(!ex.has(i)&&!t[1].includes(i))return i;return null};
+ [['Peito',['Peito'],2],['Costas',['Costas'],2],['Ombros',['Ombros'],2],['Pernas',['Pernas','Posterior'],2],['Bíceps',['Bíceps'],1],['Tríceps',['Tríceps'],1],['Abdômen',['Abdômen'],1]].forEach(([n,gs,meta])=>{
+  let f=novo.filter(t=>t[1].some(i=>gs.includes(X[i][1]))).length,g=0;
+  while(f<meta&&g++<6){const alvo=novo.filter(t=>!t[1].some(i=>gs.includes(X[i][1]))).sort((a,b)=>a[1].length-b[1].length)[0];if(!alvo)break;const i=pega(n==='Pernas'?['Pernas','Posterior']:gs,alvo);if(!i)break;alvo[1].push(i);alvo[2][i]=cfgObj(i,P);mud.push(`${X[i][0]} entrou em "${alvo[0]}" (${n} ${f?'passa a':'passa a'} aparecer ${f+1}x)`);f++}});
+ novo.forEach(t=>{const q=t[1].filter(i=>X[i][1]==='Aquecimento'),n=t[1].filter(i=>X[i][1]!=='Aquecimento').sort((a,b)=>(ORD[X[a][1]]??5)-(ORD[X[b][1]]??5));t[1]=[...q,...n]});
+ let g=0;novo.forEach(t=>{let k=0;while(dur(t)>P.min*1.1&&k++<8){const nm=t[1].filter(i=>X[i][1]!=='Aquecimento');if(nm.length>5){const i=nm.at(-1);t[1]=t[1].filter(x=>x!==i);delete t[2][i];mud.push(`${X[i][0]} saiu de "${t[0]}" para caber em ${P.min} min`)}else break}});
+ return{plano:novo,mud}}
+function parseImport(txt){let b=txt.replace(/^[\s\S]*?(?:meu treino[^:]*|treino que[^:]*|importar treino[^:]*|ja tenho[^:]*|já tenho[^:]*|treino atual[^:]*):/i,'');const segs=b.split(/[;\n|]+/).map(x=>x.trim()).filter(Boolean),pl=[];
+ segs.forEach((sg,n)=>{const m=sg.match(/^([^:,]{1,28}):\s*(.+)$/),nome=m?m[1].trim():'Treino '+(n+1),itens=(m?m[2]:sg).split(/,|\+|\se\s/).map(x=>x.trim()).filter(Boolean),ids=[];
+  itens.forEach(it=>{const a=acha(it)[0];if(a&&!ids.includes(a))ids.push(a)});if(ids.length>=2)pl.push([nome[0].toUpperCase()+nome.slice(1),ids,{},'Treino importado'])});return pl}
+function renovar(){const n=bloco().n,P={...S.perfil,bloco:n+1,rot:n};const r=planoRegras(P);S.perfil=P;S.plano=r.plano;S.resumo=r.resumo;S.off=0;S.ativo=null;S.bloco={ini:dia(),n:n+1};delete S.retorno;save();
+ return `Pronto: começou o bloco ${n+1}. Troquei variações dos exercícios${P.exp==='zero'||P.exp==='volta'?' e passei para 3 séries nos principais':' e subi 1 série nos principais'}. As cargas que você já usa ficam guardadas: exercícios repetidos continuam de onde parou, e os novos começam leves.\n\n`+r.plano.map(t=>`• ${t[0]} (${t[1].length} exercícios, ~${Math.round(dur(t))} min)`).join('\n')}
+function longoPrazo(){const b=bloco(),sem=semanaBloco(),f=sem>8?'o bloco terminou':sem===8?'semana leve (cargas −40%, metade das séries)':`semana ${sem} de 8`;
+ return `Seu treino não é para sempre. Funciona em blocos de 8 semanas:\n\n• Semanas 1 a 7: você repete o mesmo treino e sobe a carga aos poucos. O app mostra o último peso de cada exercício e sugere o próximo (por exemplo, 20 kg agora, 22 kg hoje).\n• Semana 8: semana leve, com cargas −40% e metade das séries, para recuperar.\n• Novo bloco: o treino é renovado, com variações dos exercícios, e uma série a mais nos principais. As cargas que você já alcançou continuam valendo.\n\nVocê está no bloco ${b.n}, ${f}.`+(sem>=8?'\n\nPara renovar agora, escreva "renovar treino" ou use o botão em Personal.':'')+'\n\nSe parar por 2 semanas ou mais, ao voltar o app reduz a carga (10% a 30%) e usa 2 séries nos 2 primeiros treinos.'}
 function respostaLocal(txt,estrito){const q=nz(txt).trim(),sai=x=>x;
  const mp=q.match(/(?:pesei|peso|estou com|to com|tou com)\D{0,14}(\d{2,3}(?:[.,]\d)?)/);if(mp&&/pesei|meu peso|peso (?:hoje|agora|atual)|estou com|to com|tou com/.test(q)&&!/quanto|qual|devo|usar|carga/.test(q)){const n=num(mp[1]);if(n>25&&n<300){ferramentas.find(f=>f.name==='registrar_medidas').execute({peso:n});return`Anotei ${fmt(n)} kg na tela Personal.`}}
  if(/nao quero|nao gosto|tirar|bloquear|sem fazer/.test(q)&&!/dor|como/.test(q)){const ids=acha(txt);if(ids.length){ids.forEach(i=>{if(!S.nunca.includes(i))S.nunca.push(i)});save();return`Combinado. Não vou mais sugerir: ${ids.map(i=>X[i][0]).join(', ')}. Troco por um exercício parecido nos próximos treinos. Para voltar atrás, escreva "voltar a fazer" e o nome.`}}
  if(/voltar a fazer|liberar|pode voltar|quero fazer/.test(q)){const ids=acha(txt).filter(i=>S.nunca.includes(i));if(ids.length){S.nunca=S.nunca.filter(k=>!ids.includes(k));save();return`Liberei: ${ids.map(i=>X[i][0]).join(', ')}.`}}
+
+ if(/renovar|proximo bloco|novo bloco|variar (o )?treino|trocar (todos )?os exercicios/.test(q)&&S.perfil){return renovar()}
+ if(/(meu treino (atual|e|é)|treino que (eu )?(ja )?(faco|fazia|tenho)|importar treino|ja tenho (um )?treino|treino atual)/.test(q)&&/[:;\n]/.test(txt)){const pl=parseImport(txt);if(pl.length){S.importado=pl;save();return `Entendi seu treino atual (${pl.length} ${pl.length===1?'treino':'treinos'}):\n`+pl.map(t=>`• ${t[0]}: ${t[1].map(i=>X[i][0]).join(', ')}`).join('\n')+`\n\n`+textoAnalise(pl,S.perfil)+`\n\nSe quiser, escreva "melhorar meu treino" e eu ajusto para o seu objetivo.`}return 'Não reconheci exercícios suficientes. Escreva assim, um treino por linha ou separado por ponto e vírgula:\nmeu treino atual: A: supino, puxada, rosca; B: agachamento, flexora, panturrilha\nUse nomes como supino, puxada, remada, agachamento, rosca, tríceps na corda.'}
+ if(/(meu treino (atual|e|é)|treino que (eu )?(ja )?(faco|fazia|tenho)|importar treino|ja tenho (um )?treino|ja treino)/.test(q)&&!/[:;\n]/.test(txt)){return 'Pode me passar o seu treino. Escreva assim, um treino por linha ou separado por ponto e vírgula:\nmeu treino atual: A: supino, puxada, rosca; B: agachamento, flexora, panturrilha\nEu analiso a frequência e as séries por grupo e, se quiser, ajusto para o seu objetivo. Se você está voltando de uma pausa, o app já reduz as cargas sozinho.'}
+ if(/(melhor(ar|e)|otimiz(ar|e)|revis(ar|e)|analis(ar|e)|avali(ar|e)) (o |a )?(meu )?(treino|plano)/.test(q)&&S.perfil){const orig=S.importado||S.plano,P=S.perfil;const m=melhora(orig,P);S.plano=m.plano;S.off=0;S.ativo=null;S.importado=null;save();return `Analisei o treino ${orig===S.plano?'':'que você me passou '}e ajustei para o seu objetivo (${OBJ[P.objetivo]?.[0].toLowerCase()||'geral'}).\n\n`+(m.mud.length?'O que mudou:\n'+m.mud.map(x=>'• '+x).join('\n')+'\n\n':'Não precisei incluir nem tirar exercícios.\n\n')+'Também organizei a ordem (grandes grupos primeiro) e ajustei séries e repetições ao seu objetivo.\n\n'+textoAnalise(m.plano,P)}
+ if(/(parar|pausa|ferias|viajar|viagem|afastar|ficar (\d+ )?(semanas?|mes|meses) sem|sem treinar)/.test(q)&&!/dor/.test(q)){const v=/voltei|voltando|retomar|retornar/.test(q),m=q.match(/(\d+)\s*(semanas?|mes|meses)/),sem=m?(/mes/.test(m[2])?+m[1]*4:+m[1]):2;
+  if(v){S.retorno={f:sem>=8?.7:sem>=4?.8:.9,n:2};save();return `Bem-vindo de volta. Nos próximos 2 treinos o app usa 2 séries e carga ${Math.round((1-S.retorno.f)*100)}% menor que a última vez. Depois, volta ao normal e você sobe aos poucos.`}
+  return `Sem problema. Uma pausa curta não faz você perder o que ganhou. Ao voltar, o app percebe sozinho: depois de 2 semanas parado reduz a carga em 10%, depois de 4 semanas em 20% e depois de 8 semanas em 30%, com 2 séries nos 2 primeiros treinos. Se puder, mantenha algo leve na pausa (caminhar, flexão, prancha). Quando voltar, escreva "voltei de uma pausa de ${sem} semanas" se quiser que eu ajuste na hora.`}
+ if(/longo prazo|pra sempre|para sempre|vai mudar|daqui pra frente|proximos meses|plano de \d+ (meses|semanas)|quando troca|quando muda/.test(q))return longoPrazo()
+ if(/(peso|carga) (inicial|para comecar|pra comecar)|quanto (peso )?(devo |uso |usar |comeco |comecar )?(no|na|em|de)\b/.test(q)||/peso inicial|com quanto peso|quanto peso (comeco|comecar)/.test(q)){const ids=acha(txt),lista=ids.length?ids:(S.plano[ix(numero())]||S.plano[0])[1].filter(i=>X[i][8]);
+  return `Pesos para começar (estimativa pelo seu peso de ${fmt(pesoAtual())} kg${S.perfil?', experiência e IMC':''}):\n`+lista.map(i=>`• ${X[i][0]}: ~${fmt(inicial(i))} kg${/halter/i.test(X[i][0])?' cada':''}`).join('\n')+'\n\nSão números conservadores, não medidos em você. Teste na 1ª série: se sobrarem mais de 3 repetições, suba um degrau; se faltar para fechar as repetições, desça. Depois disso, o app guarda o último peso e sugere o próximo.'}
  const f=PRIO(q);if(f)return f;
  const mm=muda(txt);if(mm)return mm;
  const ids=acha(txt);if(ids.length&&/como|fazer|execut|onde|aparelho|que e|o que e|dica|usar|sentir/.test(q)){const i=ids[0],x=X[i];return`${x[0]} (${x[1].toLowerCase()}). Como reconhecer: ${x[3]}\n\nComo fazer:\n${x[4].map((p,n)=>(n+1)+'. '+p).join('\n')}\n\nEvite: ${x[5].join('; ')}.\nOnde sentir: ${x[10]}`+(ids.length>1?`\n\nTambém achei: ${ids.slice(1,4).map(k=>X[k][0]).join(', ')}.`:'')}
@@ -556,7 +606,7 @@ document.addEventListener('click',ev=>{if(ev.target.id==='ov')return fechar();co
  parar:()=>{const seg=Math.floor((Date.now()-e.t0)/1000),aq=X[e.id][1]==='Aquecimento';if(!aq&&seg<1)return;delete e.t0;if(!aq)e.tempos=[...(e.tempos||[]),seg];e.feitas++;save();render();if(e.feitas<e.series&&X[e.id][9])descanso(X[e.id][9])},
  serie:()=>{e.feitas++;save();render();const s=X[e.id][9];if(s&&e.feitas<e.series)descanso(s)},
  desfazer:()=>{e.feitas--;e.tempos?.pop();save();render()},
- kg:()=>{e.kg=Math.max(0,e.kg+v*X[e.id][8]);save();render()},
+ kg:()=>{e.kg=Math.max(0,e.kg+v*Math.min(X[e.id][8],1));save();render()},
  esforco:()=>{e.esforco=v;save();render()},
  ant:()=>mudar(a.i-1),prox:()=>mudar(a.i+1),fim:terminar,
  trocar:()=>{a.vistos=[];$('#sheet').innerHTML='';proposta()},
@@ -572,6 +622,8 @@ document.addEventListener('click',ev=>{if(ev.target.id==='ov')return fechar();co
  qfim:()=>{Q.ativo=false;Q.d=null;Q.fase='form';Q.i=0;ir('inicio')},
  avatar:()=>$('#fperfil').click(),
  aparelhos:()=>ir('aparelhos'),
+ renovar:()=>{if(!S.perfil){return}abrir('<h3>Renovar treino</h3><p>Isso troca as variações dos exercícios e começa um bloco novo. Suas cargas e histórico ficam guardados.</p><button class="btn main" data-a="renovarok">Renovar agora</button><button class="btn" data-a="fechar">Cancelar</button>')},
+ renovarok:()=>{const t=renovar();abrir('<h3>Novo bloco</h3><p style="white-space:pre-wrap">'+esc(t)+'</p><button class="btn main" data-a="fechar">Fechar</button>');render()},
  claude:abrirClaude,
  apf:()=>{apF=v;render()},
  apver:()=>{const x=X[v];fase=0;abrir(`<h3 style="margin-bottom:8px">${x[0]}</h3>${demo(v)}${dicas(x)}<button class="btn main" data-a="fechar">Fechar</button>`)},
