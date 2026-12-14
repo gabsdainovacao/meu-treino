@@ -395,7 +395,11 @@ const PRINC=new Set(['supino','inclinado','puxada','puxadafech','remada','remada
 const ISO=new Set(['voador','lateral','inverso','frontal','rosca','martelo','roscapolia','roscamaq','triceps','tricepsbarra','frances','tricepsmaq','adutora','ponte','panturrilha','pantpe','crossover']);
 const U1=['Peito','Costas','Ombros','Tríceps','Bíceps'],U2=['Costas','Peito','Ombros','Bíceps','Tríceps'],L1=['Pernas','Posterior','Pernas','Panturrilha','Abdômen'],L2=['Posterior','Pernas','Panturrilha','Abdômen'];
 const FB=[['Peito','Costas','Pernas','Ombros','Tríceps','Abdômen'],['Peito','Costas','Posterior','Ombros','Bíceps','Abdômen'],['Peito','Costas','Pernas','Posterior','Ombros','Bíceps']];
-function modelos(P){const d=P.dias,L=['A','B','C'];
+function modelos(P){const d=P.dias,L=['A','B','C','D','E','F'];
+ if(P.estilo==='fullbody')return Array.from({length:d},(_,i)=>['Corpo inteiro '+L[i],FB[i%3],'Corpo todo']);
+ if(P.estilo==='ppl'){const PU=['Peito','Ombros','Peito','Tríceps','Ombros'],PL=['Costas','Costas','Ombros','Bíceps','Abdômen'];const t=[['Empurrar',PU],['Puxar',PL],['Pernas',L1]];return Array.from({length:d},(_,i)=>[t[i%3][0]+(d>3?' '+(i<3?'A':'B'):''),t[i%3][1]])}
+ if(P.estilo==='ul'){const t=[['Superiores',U1],['Inferiores',L1],['Superiores',U2],['Inferiores',L2]];return Array.from({length:d},(_,i)=>[t[i%4][0]+' '+(i<4?'A':'B'),t[i%4][1]])}
+
  if(d<=3){const exp3=d===3&&P.exp==='anos';return Array.from({length:d},(_,i)=>exp3&&i<2?[i?'Inferiores':'Superiores',i?L1:U1,'Parte de cima e pernas']:['Corpo inteiro '+L[i],FB[i],'Corpo todo'])}
  if(d===4)return[['Superiores A',U1],['Inferiores A',L1],['Superiores B',U2],['Inferiores B',L2]];
  if(d===5)return[['Superiores A',U1],['Inferiores A',L1],['Superiores B',U2],['Inferiores B',L2],['Corpo inteiro',FB[2]]];
@@ -408,7 +412,8 @@ function planoRegras(P){const ex=excl(P),beg=['zero','volta'].includes(P.exp),co
  const plano=modelos(P).map(([nome,slots,foco],n)=>{const ids=[],cfg={};
   const quente=P.cardio==='gosto'?['esteira','bike'].find(i=>!ex.has(i)):P.cardio==='pouco'&&n%2===0?['bike','esteira'].find(i=>!ex.has(i)):null;if(quente)ids.push(quente);
   slots.forEach(g=>{const i=pick(g,ids);if(i)ids.push(i)});
-  const ent=()=>[nome,ids,cfg,foco||'Treino do dia'];ids.forEach(i=>cfg[i]=cfgDe(i));
+  const ent=()=>[nome,ids,cfg,foco||'Treino do dia'];
+  (P.foco||[]).forEach(g=>{const low=['Pernas','Posterior','Panturrilha'].includes(g),upn=/Superiores|Empurrar|Puxar/.test(nome),lown=/Inferiores|Pernas/.test(nome);if(ids.some(i=>X[i][1]===g)||(low&&upn)||(!low&&lown&&g!=='Abdômen'))return;const i=pick(g,ids);if(i)slots.push(g),ids.push(i)});ids.forEach(i=>cfg[i]=cfgDe(i));
   const quentes=ids.filter(i=>X[i][1]==='Aquecimento').length;
   let g=0;while(dur(ent())>P.min*1.05&&g++<12){if(ids.length-quentes>4){const k=ids.length-1;delete cfg[ids[k]];ids.pop()}else{let mexeu=false;ids.forEach(i=>{if((cfg[i].s||3)>1&&!tempo(X[i])){cfg[i].s--;mexeu=true}});if(!mexeu)break}}
   const sup=/Superiores|Empurrar|Puxar/.test(nome),inf=/Inferiores|Pernas/.test(nome);const extras=(sup?['Bíceps','Tríceps','Ombros','Abdômen']:inf?['Panturrilha','Abdômen','Posterior','Pernas']:['Bíceps','Tríceps','Ombros','Panturrilha','Abdômen']).filter(x=>!ids.some(i=>X[i][1]===x));g=0;while(dur(ent())<P.min*.75&&ids.length<9&&extras.length&&g++<6){const x=extras.shift(),i=pick(x,ids);if(!i)continue;ids.push(i);cfg[i]={...cfgDe(i),s:2}}
@@ -417,10 +422,12 @@ function planoRegras(P){const ex=excl(P),beg=['zero','volta'].includes(P.exp),co
  const resumo=`${P.dias} dias por semana, com cada grande grupo treinado pelo menos 2 vezes, como pedem as diretrizes do ACSM. ${beg?'Você começa com 2 séries por exercício e carga leve, e sobe aos poucos.':'Séries e repetições seguem o seu objetivo.'} ${P.objetivo==='forca'?'As repetições são menores nos exercícios principais, para trabalhar força.':P.objetivo==='massa'?'Repetições de 8 a 12 nos principais e mais altas nos de isolamento, para ganho de massa.':'Repetições médias e altas, com cardio leve quando você gosta.'}${lim?' Evitei exercícios que pesam nas regiões que você informou.':''}`;
  return{plano,resumo,evitar:acha(P.evitar||'')}}
 /* perguntas frequentes (respostas sem IA) */
-const QS=['Quanto peso devo usar?','Estou com dor muscular, é normal?','Quando aumento a carga?','Quanto descansar entre séries?','Quanta proteína preciso por dia?','Perdi um treino, e agora?','Como fazer supino?'];
+const QS=['Quero treino de corpo inteiro','Como funciona a progressão de carga?','Quanto peso devo usar?','Estou com dor muscular, é normal?','Quando aumento a carga?','Quanto descansar entre séries?','Quanta proteína preciso por dia?','Perdi um treino, e agora?','Como fazer supino?'];
 const FAQ=[
  {p:9,k:['dor no peito','falta de ar','desmai','tontura','formigamento','dor forte','dor aguda','estalo'],a:()=>'Pare o treino agora. Dor no peito, falta de ar, tontura, desmaio, formigamento ou dor forte e aguda precisam de avaliação médica, não de mais treino. Se for intenso, procure atendimento de urgência.'},
  {k:['dor muscular','dolorido','doendo','travado','febre muscular','dor no dia seguinte','agulhada'],a:()=>'Dor muscular leve, que aparece de 1 a 3 dias depois de um treino novo, é comum, principalmente no início. Pode treinar outro grupo ou fazer cardio leve. Dor aguda, em articulação, que piora ou assusta é diferente: pare esse exercício e procure um profissional.'},
+ {p:3,k:['progressao de carga','progressao','como funciona a carga','como aumentar','como evoluir','como subir','como sei a hora de subir','como funciona o peso','dupla progressao','como faco para evoluir'],a:()=>'Como a carga evolui no app:\n\n1. Primeira vez de um exercício: comece bem leve, só para aprender o movimento.\n2. Anote o peso que usou no campo de carga e marque as séries que fez.\n3. Ao terminar, diga como foi: Fácil, Na medida ou Pesado.\n4. Na próxima vez, o app sugere: Fácil (com todas as séries feitas) sobe um degrau (cerca de 2 kg em halteres e máquinas, 1 a 2 kg em isolados); Na medida repete a mesma carga; Pesado baixa um degrau.\n\nRegra prática: quando conseguir todas as séries no topo da faixa de repetições (ex.: 12 em 10 a 12) com boa técnica, suba. Se a técnica piorar ou você ficar abaixo da faixa, volte um degrau. Evolução vem de subir pouco e com frequência, não de saltos grandes.\n\nSe ficar 3 treinos seguidos sem conseguir subir, durma e coma melhor, ou troque por um exercício parecido. A cada 6 a 8 semanas, vale uma semana mais leve.'},
+ {k:['semana leve','deload','semana de descanso'],a:()=>'Uma semana leve (deload) é reduzir a carga em cerca de 40% e as séries pela metade por uma semana. Vale a cada 6 a 8 semanas, ou quando você estiver muito cansado e sem evoluir. Depois volte à carga normal.'},
  {k:['quanto peso','que peso','qual peso','carga','quantos quilos','quantos kg'],a:()=>'Escolha uma carga em que você faça todas as repetições com boa técnica e sinta que ainda conseguiria mais 2 ou 3. Na primeira vez de cada exercício, comece bem leve. O app lembra o que você usou e sugere a próxima carga.'},
  {k:['aumentar peso','aumentar carga','subir carga','subir peso','quando aumento','progressao','evoluir carga'],a:()=>'Quando você completar todas as séries nas repetições do topo da faixa (por exemplo, 12 em 10 a 12) e marcar "Fácil", suba de 2 a 10% na próxima vez. O app sugere o aumento sozinho depois que você marca como foi.'},
  {k:['descansar entre','descanso entre','quanto descanso','intervalo entre','pausa entre'],a:()=>'Entre séries, de 60 a 90 segundos na maioria dos exercícios e até 2 minutos nos mais pesados. O app mostra o cronômetro de descanso depois de cada série.'},
@@ -457,11 +464,30 @@ const FAQ=[
  {k:['medidas','medir','fita metrica'],a:()=>'Meça braço, peito, cintura e coxa a cada 2 semanas, de manhã, sempre no mesmo ponto. Anote na tela Personal, em Medidas.'},
  {k:['cansado','sem energia','cansaco','sem forca'],a:()=>'Cansaço seguido pode ser pouco sono, pouca comida ou treino demais. Durma melhor, coma bem e tire 1 ou 2 dias de folga. Se o cansaço for forte e durar, procure um médico.'},
  {k:['oi','ola','bom dia','boa tarde','boa noite','obrigad'],a:()=>'Oi! Pode perguntar, por exemplo, "quanto peso devo usar?", "como fazer supino?" ou "dor muscular".'}];
+
+const GR={peito:'Peito',costa:'Costas',ombro:'Ombros',biceps:'Bíceps',triceps:'Tríceps',braco:'Bíceps',perna:'Pernas',coxa:'Pernas',gluteo:'Posterior',posterior:'Posterior',panturrilha:'Panturrilha',abdomen:'Abdômen',barriga:'Abdômen',abdominal:'Abdômen'};
+function refaz(P,msg){S.perfil=P;const r=planoRegras(P);S.plano=r.plano;S.resumo=r.resumo;S.off=0;S.ativo=null;save();return msg+'\n\nSeu novo plano:\n'+r.plano.map(t=>`• ${t[0]} (${t[1].length} exercícios, ~${Math.round(dur(t))} min)`).join('\n')+'\n\nVeja em Começar. O histórico e as cargas ficam guardados.'}
+function muda(txt){const q=nz(txt);if(!S.perfil||!/(quero|prefiro|muda|mudar|trocar|troca|passa|passar|monta|montar|faz|fazer|coloca|bota|aumenta|diminui|menos|mais|so|apenas|sem|tira|tirar|remove|remover)/.test(q))return null;
+ const P={...S.perfil,foco:[...(S.perfil.foco||[])]};let feito=[];
+ if(/full ?body|corpo inteiro|corpo todo|treino completo/.test(q)){P.estilo='fullbody';feito.push('treinos de corpo inteiro em todos os dias')}
+ else if(/push|empurrar|\bppl\b/.test(q)){P.estilo='ppl';feito.push('empurrar, puxar e pernas')}
+ else if(/superior|inferior|upper|lower/.test(q)){P.estilo='ul';feito.push('divisão superiores e inferiores')}
+ else if(/\babc\b|dividido|divisao|separar por musculo|um musculo por dia/.test(q)){P.estilo='';feito.push('a divisão padrão por grupos musculares')}
+ const d=q.match(/(\d)\s*(?:x|vezes|dias|treinos)/)||q.match(/(?:treinar|treino)\s*(?:de\s*)?(\d)/);if(d&&+d[1]>=2&&+d[1]<=6&&+d[1]!==P.dias){P.dias=+d[1];feito.push(P.dias+' dias por semana')}
+ const m=q.match(/(\d{2,3})\s*(?:min|minutos)/);if(m&&+m[1]>=20&&+m[1]<=120){P.min=+m[1];feito.push('treinos de '+P.min+' minutos')}
+ if(/treino (?:mais )?(?:curto|rapido)|menos tempo/.test(q)&&!m){P.min=Math.max(25,P.min-15);feito.push('treinos mais curtos ('+P.min+' min)')}
+ if(/treino (?:mais )?(?:longo|completo)|mais tempo/.test(q)&&!m&&!/treino completo/.test(q)){P.min=Math.min(120,P.min+15);feito.push('treinos mais longos ('+P.min+' min)')}
+ if(/mais |foco|enfase|priorizar|prioridade/.test(q)){Object.keys(GR).forEach(k=>{if(q.includes(k)&&!P.foco.includes(GR[k])){P.foco.push(GR[k]);feito.push('mais '+GR[k].toLowerCase())}})}
+ if(/(sem|tira|tirar|remove|remover|nao quero)\s+(cardio|esteira|aquecimento)/.test(q)){P.cardio='nao';feito.push('sem cardio')}
+ if(/(mais|com|colocar|por|bota|botar)\s+(cardio|esteira)/.test(q)&&P.cardio!=='gosto'){P.cardio='gosto';feito.push('esteira no começo de cada treino')}
+ const o=/(ganhar massa|hipertrofia)/.test(q)?'massa':/forca/.test(q)?'forca':/(emagrecer|perder gordura|definir|secar)/.test(q)?'emagrecer':null;if(o&&o!==P.objetivo){P.objetivo=o;feito.push('objetivo: '+(OBJ[o]?.[0]||o))}
+ if(!feito.length)return null;return refaz(P,'Pronto, ajustei: '+feito.join(', ')+'.')}
 function local(txt,estrito){const q=nz(txt).trim(),sai=x=>x;
  const mp=q.match(/(?:pesei|peso|estou com|to com|tou com)\D{0,14}(\d{2,3}(?:[.,]\d)?)/);if(mp&&/pesei|meu peso|peso (?:hoje|agora|atual)|estou com|to com|tou com/.test(q)&&!/quanto|qual|devo|usar|carga/.test(q)){const n=num(mp[1]);if(n>25&&n<300){ferramentas.find(f=>f.name==='registrar_medidas').execute({peso:n});return`Anotei ${fmt(n)} kg na tela Personal.`}}
  if(/nao quero|nao gosto|tirar|bloquear|sem fazer/.test(q)&&!/dor|como/.test(q)){const ids=acha(txt);if(ids.length){ids.forEach(i=>{if(!S.nunca.includes(i))S.nunca.push(i)});save();return`Combinado. Não vou mais sugerir: ${ids.map(i=>X[i][0]).join(', ')}. Troco por um exercício parecido nos próximos treinos. Para voltar atrás, escreva "voltar a fazer" e o nome.`}}
  if(/voltar a fazer|liberar|pode voltar|quero fazer/.test(q)){const ids=acha(txt).filter(i=>S.nunca.includes(i));if(ids.length){S.nunca=S.nunca.filter(k=>!ids.includes(k));save();return`Liberei: ${ids.map(i=>X[i][0]).join(', ')}.`}}
  const f=PRIO(q);if(f)return f;
+ const mm=muda(txt);if(mm)return mm;
  const ids=acha(txt);if(ids.length&&/como|fazer|execut|onde|aparelho|que e|o que e|dica|usar|sentir/.test(q)){const i=ids[0],x=X[i];return`${x[0]} (${x[1].toLowerCase()}). Como reconhecer: ${x[3]}\n\nComo fazer:\n${x[4].map((p,n)=>(n+1)+'. '+p).join('\n')}\n\nEvite: ${x[5].join('; ')}.\nOnde sentir: ${x[10]}`+(ids.length>1?`\n\nTambém achei: ${ids.slice(1,4).map(k=>X[k][0]).join(', ')}.`:'')}
  let best=null,bs=0;for(const e of FAQ){const m=e.k.filter(k=>q.includes(nz(k))).length;const sc=m?m+(e.p||0):0;if(sc>bs){bs=sc;best=e}}
  if(best)return best.a();if(estrito)return null;
